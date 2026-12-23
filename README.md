@@ -6,9 +6,15 @@ Real-time USB Video Class (UVC) camera streaming and fullscreen LCD display on t
 
 An off-the-shelf USB webcam (**Logitech HD Webcam C270**, sold as Logicool C270 in Japan) is connected directly to the EK-RA8P1 USB 2.0 High-Speed (480 Mbps) host port (Type-C **J7**). The **640×480 @ 25 fps MJPEG** stream is decoded to RGB565 in real time using TJpgDec and displayed fullscreen on the **1024×600 GLCDC parallel TFT-LCD (`RTKLCDPAR1S00001BE`)**.
 
-## Demo Video
+## Demo Videos
 
-[![EK-RA8P1 USB Camera Live Demo](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
+### 1. Live Fullscreen Demo (Cold Boot & Real-Time Streaming)
+[![EK-RA8P1 USB Camera Live Demo 1](https://img.youtube.com/vi/XrhGqI_8atk/maxresdefault.jpg)](https://youtu.be/XrhGqI_8atk)
+
+▶ Watch on YouTube: https://youtu.be/XrhGqI_8atk
+
+### 2. Live Streaming Demo
+[![EK-RA8P1 USB Camera Live Demo 2](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
 
 ▶ Watch on YouTube: https://youtu.be/DSCZtaVOVgM
 
