@@ -1,0 +1,26 @@
+# Build outputs
+build/
+build_*/
+*.elf
+*.hex
+*.bin
+*.map
+*.lst
+*.o
+*.obj
+*.a
+
+# Logs and temporary files
+*.log
+boot_log.txt
+*.jlink
+*.bak
+*.tmp
+
+# Python / OS / IDE
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
