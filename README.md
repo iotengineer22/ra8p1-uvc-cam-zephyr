@@ -1,113 +1,118 @@
+[日本語版 (README_jp.md)](README_jp.md)
+
 # EK-RA8P1 Zephyr USB 2.0 High-Speed UVC Camera -> GLCDC Fullscreen LCD
 
-Renesas **EK-RA8P1**（Cortex-M85 @ 1 GHz）＋ **Zephyr RTOS** 上で、市販 USB UVC カメラ（**Logicool HD Webcam C270**）を USB 2.0 High-Speed（480 Mbps）ホストポート（Type-C **J7**）に直結し、**640×480 @ 25 fps MJPEG** ストリームをリアルタイムに RGB565 デコードして **1024×600 GLCDC 液晶ディスプレイ（RTKLCDPAR1S00001BE）** へ全画面ライブ表示するプロジェクトです。
+Real-time USB Video Class (UVC) camera streaming and fullscreen LCD display on the **Renesas EK-RA8P1** (Arm Cortex-M85 @ 1 GHz) running **Zephyr RTOS**.
+
+An off-the-shelf USB webcam (**Logitech HD Webcam C270**, sold as Logicool C270 in Japan) is connected directly to the EK-RA8P1 USB 2.0 High-Speed (480 Mbps) host port (Type-C **J7**). The **640×480 @ 25 fps MJPEG** stream is decoded to RGB565 in real time using TJpgDec and displayed fullscreen on the **1024×600 GLCDC parallel TFT-LCD (`RTKLCDPAR1S00001BE`)**.
 
 ## Demo Video
 
 [![EK-RA8P1 USB Camera Live Demo](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
 
-▶ YouTube で視聴する: https://youtu.be/DSCZtaVOVgM
+▶ Watch on YouTube: https://youtu.be/DSCZtaVOVgM
 
 ---
 
-## 1. 実機検証結果（達成スペック）
+## 1. Verified Performance (Hardware Measurements)
 
-| 項目 | 実測値 / 仕様 |
+| Item | Measured Result / Specification |
 | :--- | :--- |
-| ボード / CPU | Renesas EK-RA8P1 (`ek_ra8p1/r7ka8p1kflcac/cm85`, Cortex-M85 @ 1 GHz, DCache Write-Through + `-O2`) |
-| 検証カメラ | Logicool HD Webcam C270 (`VID: 0x046D`, `PID: 0x0825`, UVC 1.0) |
-| USB 接続ポート / 速度 | Type-C **J7** (USBHS Host) / **USB 2.0 High-Speed (480 Mbps)** |
-| UVC ストリーム設定 | **640×480 MJPEG @ 25 fps** (Alt Setting 6, Isochronous `944 B / uframe`) |
-| USB 受信フレームレート | **24.1 〜 25.0 fps** |
-| **LCD 描画フレームレート** | **17.5 〜 23.6 fps**（1024×600 全画面 1.6 倍拡大 / 45 KB 高精細シーン時 17.6 fps・軽量シーン時 23.6 fps） |
-| JPEG デコードエラー | **0 件**（標準 DHT テーブル自動補完により UVC `AVI1` ストリームを完全デコード） |
-| LCD 出力仕様 | **1024×600 全画面 RGB565**（640×480 の中央 640×375 をアスペクト比維持で 1.6 倍拡大・SDRAM `0x68000000` トリプルバッファ） |
+| Board / MCU | Renesas EK-RA8P1 (`ek_ra8p1/r7ka8p1kflcac/cm85`, Cortex-M85 @ 1 GHz, Write-Through D-Cache + `-O2`) |
+| Tested Camera | Logitech HD Webcam C270 (`VID: 0x046D`, `PID: 0x0825`, UVC 1.0) |
+| USB Port / Speed | Type-C **J7** (USBHS Host) / **USB 2.0 High-Speed (480 Mbps)** |
+| UVC Stream Mode | **640×480 MJPEG @ 25 fps** (Alt Setting 6, Isochronous `944 B / uframe`) |
+| USB Capture Frame Rate | **24.1 – 25.0 fps** |
+| **LCD Display Frame Rate** | **17.5 – 23.6 fps** (1024×600 fullscreen 1.6× scaling; 17.6 fps on detailed ~45 KB scenes, up to 23.6 fps on lighter scenes) |
+| JPEG Decode Errors | **0** (automatic ISO/IEC 10918-1 standard DHT injection for UVC `AVI1` frames) |
+| LCD Output | **1024×600 Fullscreen RGB565** (aspect-preserving 1.6× cover scaling from center 640×375, triple-buffered in external SDRAM at `0x68000000`) |
 
 ---
 
-## 2. システム構成・アーキテクチャ
+## 2. System Architecture
 
 ```text
-[Logicool C270] --(USB 2.0 HS 480Mbps / J7)--> [RA8P1 USBHS (src/r_usb_host.c)]
+[Logitech C270] --(USB 2.0 HS 480Mbps / J7)--> [RA8P1 USBHS (src/r_usb_host.c)]
                                                         │ Isochronous IN (944 B/uframe)
                                                         ▼
                                       [USB Thread (Priority 3: usb_uvc)]
-                                      3×64KB トリプル MJPEG バッファへ無欠損格納
-                                                        │ k_sem 通知 (usb_host_wait_frame)
+                                      Lossless assembly into 3x64 KB triple MJPEG slots
+                                                        │ k_sem handoff (usb_host_wait_frame)
                                                         ▼
                                       [LCD Thread (Priority 8: main)]
-                                      1. SOI/EOI・RST 連続性検証＋標準 DHT(420B) 自動挿入
-                                      2. TJpgDec (RGB565 直接出力, JD_FASTDECODE=2)
-                                      3. 内部 SRAM ラインバッファで 1.6 倍補間拡大＋下端早期打ち切り
-                                      4. SDRAM トリプルバッファ切替 (display_write)
-                                                        │ AXI バス優先度最適化 (R_BUS)
+                                      1. SOI/EOI & RST sequence check + standard DHT (420 B) injection
+                                      2. TJpgDec direct RGB565 decode (JD_FASTDECODE=2)
+                                      3. 1.6x interpolated fullscreen expand via SRAM line buffer + early abort
+                                      4. SDRAM triple-buffer flip (display_write)
+                                                        │ AXI bus arbitration priority (R_BUS)
                                                         ▼
-                                      [GLCDC (1024×600 RGB888 出力)] --> [Parallel LCD]
+                                      [GLCDC (1024x600 RGB888 output)] --> [Parallel LCD]
 ```
 
-### 主な技術的特徴
-1. **HAL 本体非改変の RA8P1 USBHS ドライバ修正 (`src/r_usb_host.c`)**
-   - Zephyr の `modules/hal/renesas` 配下は一切変更せず、プロジェクト内の `src/r_usb_host.c` で RA8P1 USBHS 向けの 3 つのバグを修正済み：
-     - USBHS 32-bit FIFO の Little-Endian 書き込みオフセット修正（`+2` / `+3`）
-     - `R_USBH_EdptOpen()` での `PIPEBUF`（1,024 B/面）および `PIPEPERI = 0` 設定
-     - Isochronous 受信時の 1 USB パケット単位返却制御
-2. **高優先度 2 スレッド分離＋3 スロット MJPEG バッファ (`src/main.c`, `src/usb_host_fsp.c`)**
-   - USB 受信スレッド（Priority 3）と LCD デコード／描画スレッド（Priority 8）を分離。
-   - 3 スロット（書き込み／待機／読出し）のトリプル MJPEG バッファにより、`memcpy` を割り込み有効状態で実行して USBHS 125 μs 周期割り込みの遅延とパケット欠損を防止しています。
-3. **TJpgDec による高速 RGB565 直接デコード＋1024×600 全画面拡大 (`src/tjpgd/`, `src/lcd_display.c`)**
-   - `JD_FORMAT=1`（RGB565 直接出力、LVGL 由来 BGR 配列を正しい RGB 順に修正）、`JD_FASTDECODE=2`、`JD_TBLCLIP=1`。
-   - UVC `AVI1` MJPEG に欠落している標準ハフマンテーブル（ISO/IEC 10918-1 Annex K DHT, 420 B）を `0xFF 0xDA` (SOS) 直前に自動補完。
-   - 事前計算 LUT＋内部 SRAM ラインバッファ＋横方向 RGB565 補間により、`640×480` の中央 `640×375` を歪みなく `1024×600` 全画面へ 1.6 倍拡大し、下端通過時の早期デコード打ち切り（`JDR_INTR`）で処理負荷を削減しています。
-4. **SDRAM トリプルバッファ＋GLCDC 最適タイミング＆コールドブート対策 (`src/lcd_display.c`, `app.overlay`)**
-   - 外部 SDRAM (`0x68000000`) に 3 面（3 × 1,228,800 B）のフレームバッファを配置し、`R_BUS->BUSS[i].CNT = 0x0013` で GLCDC 向け AXI バス優先度を確保。
-   - 1024×600 パネルのコールドブート起動に必要な **40 MHz ドットクロック (`output-clock-divisor = <6>`)** と、Zephyr 公式 `rtklcdpar1s00001be` の正規ポーチ（`hfront-porch = <156>`, `vfront-porch = <9>`）、起動時 500 ms 安定待ち＋LCD ハードウェアリセット（`P606`: 500 ms High → 200 ms Low → 500 ms High）を組み合わせています。
+### Key Technical Highlights
+1. **Self-Contained RA8P1 USBHS Host Driver Fixes (`src/r_usb_host.c`)**
+   - Keeps Zephyr's `modules/hal/renesas` tree completely untouched while fixing three RA8P1 USBHS issues locally:
+     - Little-Endian write offsets (`+2` / `+3`) for the 32-bit USBHS `CFIFO`/`D0FIFO` registers
+     - Explicit `PIPEBUF` (1,024 B/plane) and `PIPEPERI = 0` configuration in `R_USBH_EdptOpen()`
+     - Strict single-packet-per-completion return for Isochronous IN transfers
+2. **Dual-Thread Pipeline + Triple MJPEG Buffer (`src/main.c`, `src/usb_host_fsp.c`)**
+   - Separates high-priority USB Isochronous capture (`usb_uvc`, Priority 3) from JPEG decoding and display rendering (`main`, Priority 8).
+   - Uses a 3-slot (write / ready / read) MJPEG buffer so frame `memcpy` runs with interrupts enabled, preventing stalls on 125 μs USBHS microframe interrupts.
+3. **Fast TJpgDec RGB565 Decoding + Fullscreen 1.6× Scaling (`src/tjpgd/`, `src/lcd_display.c`)**
+   - Configured with `JD_FORMAT=1` (direct RGB565 output, corrected from LVGL's BGR order to standard RGB), `JD_FASTDECODE=2`, and `JD_TBLCLIP=1`.
+   - Automatically inserts the standard ISO/IEC 10918-1 Annex K Huffman table (420 B DHT) before `0xFF 0xDA` (SOS) for UVC `AVI1` frames.
+   - Expands the centered `640×375` crop to `1024×600` (1.6× aspect-preserving fullscreen) using precomputed LUTs, an internal SRAM line buffer with horizontal RGB565 interpolation, and early JPEG abort (`JDR_INTR`) past the bottom crop edge.
+4. **SDRAM Triple Buffering & Robust Cold-Boot LCD Initialization (`src/lcd_display.c`, `app.overlay`)**
+   - Places three `1024×600×2 B` framebuffers in external SDRAM (`0x68000000`) with AXI bus priority (`R_BUS->BUSS[i].CNT = 0x0013`) for tear-free GLCDC scans.
+   - Combines a **40 MHz dot clock (`output-clock-divisor = <6>`)** required for reliable 1024×600 panel cold-boot lock, official `rtklcdpar1s00001be` porch timings (`hfront-porch = <156>`, `vfront-porch = <9>`), a 500 ms power-rail stabilization delay, and a full hardware reset (`P606`: 500 ms High → 200 ms Low → 500 ms High).
 
 ---
 
-## 3. ファイル構成
+## 3. Repository Structure
 
 ```text
 ek_ra8p1_zephyr_usb_camera/
-├── README.md                # 本ドキュメント
-├── LICENSE                  # Apache-2.0 ライセンス
-├── .gitignore               # ビルド成果物・一時ファイル除外設定
-├── CMakeLists.txt           # Zephyr ビルド定義
-├── prj.conf                 # DCache, -O2, GLCDC, SDRAM, Deferred Log 設定
-├── app.overlay              # GLCDC (1024×600), SDRAM1, DISP_BLEN(P514), DISP_RST(P606), I2C1
-├── build.bat                # Windows 用 west build ヘルパー
-├── flash.bat                # Windows 用 J-Link 書き込みヘルパー
+├── README.md                # English documentation (this file)
+├── README_jp.md             # Japanese documentation
+├── LICENSE                  # Apache-2.0 license
+├── .gitignore               # Ignores build outputs and temporary files
+├── CMakeLists.txt           # Zephyr application build configuration
+├── prj.conf                 # DCache, -O2, GLCDC, SDRAM, and deferred logging config
+├── app.overlay              # GLCDC (1024x600), SDRAM1, DISP_BLEN(P514), DISP_RST(P606), I2C1
+├── build.bat                # Windows helper script for west build
+├── flash.bat                # Windows helper script for J-Link flashing
 └── src/
-    ├── main.c               # 2スレッド制御・U15 I/O Expander 設定・ライブ FPS 統計表示
-    ├── usb_host_fsp.h / .c  # UVC プローブ/コミット (640×480@25fps)・3スロット MJPEG 受信
-    ├── r_usb_host.c         # RA8P1 USBHS 修正済みホストドライバ (BSD-3-Clause)
-    ├── lcd_display.h / .c   # SDRAM トリプルバッファ・DHT 補完・TJpgDec 1.6倍全画面描画
+    ├── main.c               # Dual-thread pipeline, U15 I/O Expander setup, live FPS stats
+    ├── usb_host_fsp.h / .c  # UVC PROBE/COMMIT (640x480@25fps) & 3-slot MJPEG capture
+    ├── r_usb_host.c         # Patched Renesas RA8P1 USBHS host driver (BSD-3-Clause)
+    ├── lcd_display.h / .c   # SDRAM triple buffer, DHT injection, TJpgDec 1.6x fullscreen renderer
     └── tjpgd/
-        ├── tjpgd.c          # TJpgDec JPEG デコーダ本体 (RGB 順修正済み)
-        ├── tjpgd.h          # ヘッダ（スタンドアロン構成）
-        └── tjpgdcnf.h       # RGB565・高速デコード設定
+        ├── tjpgd.c          # TJpgDec JPEG decoder (RGB channel order fixed)
+        ├── tjpgd.h          # Standalone header
+        └── tjpgdcnf.h       # RGB565 & fast decode configuration
 ```
 
 ---
 
-## 4. ビルド・書き込み・実行手順
+## 4. Build & Flash Instructions
 
-### 事前準備（ハードウェア接続）
-1. **EK-RA8P1** に 1024×600 Parallel Graphics LCD ボード（`RTKLCDPAR1S00001BE`）を接続する。
-2. Type-C **J7（USB HIGH SPEED）** ポートに USB-C to A 変換アダプタ経由で **Logicool C270** を接続する。
-3. デバッグ USB ポート（**J10 DEBUG1**）を PC に接続する（J-Link ＋ 仮想 COM ポート 115200 bps）。
+### Hardware Setup
+1. Connect the 1024×600 Parallel Graphics LCD board (`RTKLCDPAR1S00001BE`) to the **EK-RA8P1**.
+2. Connect the **Logitech C270** webcam to Type-C **J7 (USB HIGH SPEED)** via a USB-C to USB-A adapter.
+3. Connect the **J10 (DEBUG1)** USB port to your PC (J-Link OB + virtual COM port at 115200 bps).
 
-### ビルド＆書き込み（Windows）
-`%USERPROFILE%\zephyrproject` に Zephyr ワークスペースがある場合の例です（別パスの場合は環境変数 `ZEPHYR_WORKSPACE` を設定してください）。
+### Windows Helper Scripts
+Assuming your Zephyr workspace is at `%USERPROFILE%\zephyrproject` (override via `ZEPHYR_WORKSPACE` if located elsewhere):
 
 ```bat
-REM 1. ビルド
+REM 1. Build firmware
 build.bat
 
-REM 2. J-Link 経由で EK-RA8P1 へ書き込み
+REM 2. Flash to EK-RA8P1 via J-Link
 flash.bat
 ```
 
-### 手動 `west` コマンド（Linux / macOS / Windows 共通）
+### Standard `west` Commands (Linux / macOS / Windows)
 ```bash
 west build -b ek_ra8p1/r7ka8p1kflcac/cm85 -s /path/to/ek_ra8p1_zephyr_usb_camera -d build_ek_ra8p1_usb_camera -p auto
 west flash -d build_ek_ra8p1_usb_camera --speed 4000
@@ -115,18 +120,18 @@ west flash -d build_ek_ra8p1_usb_camera --speed 4000
 
 ---
 
-## 5. 注意事項・トラブルシューティング
+## 5. Notes & Troubleshooting
 
-### PC への USB 挿し直し時に画面が真っ白になる場合
-- 給電用 USB ケーブル（DEBUG1）を素早く抜き差しした場合、電源立ち上がり時のチャタリングや突入電流などにより LCD パネル内部ドライバがラッチアップし、**MCU やカメラ処理自体は正常に動作しているにもかかわらず画面が真っ白のままになる** ことがあります（この状態になると、ボード上の Reset ボタンでは復帰しません）。
-- **対処法**:
-  1. PC 側の USB ケーブルを一度完全に抜き、**5 秒以上待って十分に放電** させてから、**ゆっくり丁寧に挿し直してください**。
-  2. それでも改善しない場合は、電源を切った状態で EK-RA8P1 基板と LCD ボードを繋ぐ白いフラットケーブル（FFC）の両端の差し込み状態もご確認ください。
+### White Screen After Unplugging/Replugging USB Power to PC
+- Quickly unplugging and replugging the power/debug USB cable (`DEBUG1`) can cause power-rail contact bounce or inrush-current transients that latch up the LCD panel's internal driver IC. When this happens, **the screen stays solid white even though the MCU and USB camera pipeline are running normally** (and pressing the board's Reset button will not clear the panel latch-up).
+- **Recovery**:
+  1. Completely unplug the USB cable from the PC, wait **at least 5 seconds** for full capacitor discharge, and **plug it back in slowly and firmly**.
+  2. If the screen remains white, disconnect power and reseat both ends of the white 40-pin FFC ribbon cable connecting the EK-RA8P1 board and the LCD panel.
 
 ---
 
-## 6. ライセンス / Third-Party Notices
+## 6. License & Third-Party Notices
 
-- 本リポジトリのアプリケーションコード: **Apache License 2.0** (`LICENSE` を参照)
+- Application source code in this repository: **Apache License 2.0** (see `LICENSE`)
 - `src/r_usb_host.c`: Renesas Electronics Corporation (**BSD-3-Clause**, FSP USB Host driver with RA8P1 USBHS fixes)
-- `src/tjpgd/`: TJpgDec - Tiny JPEG Decompressor R0.03, Copyright (C) 2021 ChaN（各ファイル先頭のライセンス表記を参照）
+- `src/tjpgd/`: TJpgDec - Tiny JPEG Decompressor R0.03, Copyright (C) 2021 ChaN (see license header in each source file)
