@@ -2,6 +2,12 @@
 
 Renesas **EK-RA8P1**（Cortex-M85 @ 1 GHz）＋ **Zephyr RTOS** 上で、市販 USB UVC カメラ（**Logicool HD Webcam C270**）を USB 2.0 High-Speed（480 Mbps）ホストポート（Type-C **J7**）に直結し、**640×480 @ 25 fps MJPEG** ストリームをリアルタイムに RGB565 デコードして **1024×600 GLCDC 液晶ディスプレイ（RTKLCDPAR1S00001BE）** へ全画面ライブ表示するプロジェクトです。
 
+## Demo Video
+
+[![EK-RA8P1 USB Camera Live Demo](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
+
+▶ YouTube で視聴する: https://youtu.be/DSCZtaVOVgM
+
 ---
 
 ## 1. 実機検証結果（達成スペック）
