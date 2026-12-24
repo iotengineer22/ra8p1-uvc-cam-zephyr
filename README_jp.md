@@ -6,12 +6,19 @@ Renesas **EK-RA8P1**（Cortex-M85 @ 1 GHz）＋ **Zephyr RTOS** 上で、市販 
 
 ## Demo Videos
 
-### 1. フルスクリーン動作デモ（電源投入からの自動起動＆リアルタイム表示）
+### 1. デュアルカメラ同時表示デモ：MIPI-CSI2 (OV5640) ＋ USB 2.0 HS UVC (C270)
+> 左：MIPI-CSI2／右：USB カメラの左右 2 分割同時表示版（D/AVE 2D ハードウェア合成 47 fps）は [`dual_camera_mipi_usb/`](dual_camera_mipi_usb/README_jp.md) をご覧ください。
+
+[![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Live Demo](https://img.youtube.com/vi/mBpvCpDdOd4/maxresdefault.jpg)](https://youtu.be/mBpvCpDdOd4)
+
+▶ YouTube で視聴する: https://youtu.be/mBpvCpDdOd4
+
+### 2. USB カメラ単体フルスクリーン動作デモ（電源投入からの自動起動＆リアルタイム表示）
 [![EK-RA8P1 USB Camera Live Demo 1](https://img.youtube.com/vi/XrhGqI_8atk/maxresdefault.jpg)](https://youtu.be/XrhGqI_8atk)
 
 ▶ YouTube で視聴する: https://youtu.be/XrhGqI_8atk
 
-### 2. ライブストリーミングデモ
+### 3. USB カメラ単体ライブストリーミングデモ
 [![EK-RA8P1 USB Camera Live Demo 2](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
 
 ▶ YouTube で視聴する: https://youtu.be/DSCZtaVOVgM
@@ -75,25 +82,21 @@ Renesas **EK-RA8P1**（Cortex-M85 @ 1 GHz）＋ **Zephyr RTOS** 上で、市販 
 ## 3. ファイル構成
 
 ```text
-ek_ra8p1_zephyr_usb_camera/
+ra8p1-uvc-cam-zephyr/
 ├── README.md                # 英語ドキュメント
 ├── README_jp.md             # 日本語ドキュメント（本ファイル）
 ├── LICENSE                  # Apache-2.0 ライセンス
 ├── .gitignore               # ビルド成果物・一時ファイル除外設定
-├── CMakeLists.txt           # Zephyr ビルド定義
+├── CMakeLists.txt           # USB カメラ単体フルスクリーン版 ビルド定義
 ├── prj.conf                 # DCache, -O2, GLCDC, SDRAM, Deferred Log 設定
 ├── app.overlay              # GLCDC (1024×600), SDRAM1, DISP_BLEN(P514), DISP_RST(P606), I2C1
-├── build.bat                # Windows 用 west build ヘルパー
-├── flash.bat                # Windows 用 J-Link 書き込みヘルパー
-└── src/
-    ├── main.c               # 2スレッド制御・U15 I/O Expander 設定・ライブ FPS 統計表示
-    ├── usb_host_fsp.h / .c  # UVC プローブ/コミット (640×480@25fps)・3スロット MJPEG 受信
-    ├── r_usb_host.c         # RA8P1 USBHS 修正済みホストドライバ (BSD-3-Clause)
-    ├── lcd_display.h / .c   # SDRAM トリプルバッファ・DHT 補完・TJpgDec 1.6倍全画面描画
-    └── tjpgd/
-        ├── tjpgd.c          # TJpgDec JPEG デコーダ本体 (RGB 順修正済み)
-        ├── tjpgd.h          # ヘッダ（スタンドアロン構成）
-        └── tjpgdcnf.h       # RGB565・高速デコード設定
+├── build.bat / flash.bat    # Windows 用ビルド＆書き込みヘルパー（USB カメラ単体版）
+├── src/                     # USB カメラ単体フルスクリーン版ソース
+└── dual_camera_mipi_usb/    # デュアルカメラ左右2分割版（左: MIPI-CSI2 OV5640 | 右: USB C270）
+    ├── README.md            # デュアルカメラ版 英語ドキュメント（Flash/RAM/SDRAM使用率付き）
+    ├── README_jp.md         # デュアルカメラ版 日本語ドキュメント
+    ├── CMakeLists.txt / prj.conf / app.overlay / build.bat / flash.bat
+    └── src/                 # MIPI/VIN + D/AVE 2D + USBHS UVC + TJpgDec ソース
 ```
 
 ---

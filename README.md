@@ -8,12 +8,19 @@ An off-the-shelf USB webcam (**Logitech HD Webcam C270**, sold as Logicool C270 
 
 ## Demo Videos
 
-### 1. Live Fullscreen Demo (Cold Boot & Real-Time Streaming)
+### 1. Dual Camera Live Display: MIPI-CSI2 (OV5640) + USB 2.0 HS UVC (C270)
+> See [`dual_camera_mipi_usb/`](dual_camera_mipi_usb/README.md) for the side-by-side split-screen dual-camera project (D/AVE 2D hardware compositor @ 47 fps).
+
+[![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Live Demo](https://img.youtube.com/vi/mBpvCpDdOd4/maxresdefault.jpg)](https://youtu.be/mBpvCpDdOd4)
+
+▶ Watch on YouTube: https://youtu.be/mBpvCpDdOd4
+
+### 2. Single USB Camera Fullscreen Demo (Cold Boot & Real-Time Streaming)
 [![EK-RA8P1 USB Camera Live Demo 1](https://img.youtube.com/vi/XrhGqI_8atk/maxresdefault.jpg)](https://youtu.be/XrhGqI_8atk)
 
 ▶ Watch on YouTube: https://youtu.be/XrhGqI_8atk
 
-### 2. Live Streaming Demo
+### 3. Single USB Camera Live Streaming Demo
 [![EK-RA8P1 USB Camera Live Demo 2](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
 
 ▶ Watch on YouTube: https://youtu.be/DSCZtaVOVgM
@@ -77,25 +84,21 @@ An off-the-shelf USB webcam (**Logitech HD Webcam C270**, sold as Logicool C270 
 ## 3. Repository Structure
 
 ```text
-ek_ra8p1_zephyr_usb_camera/
+ra8p1-uvc-cam-zephyr/
 ├── README.md                # English documentation (this file)
 ├── README_jp.md             # Japanese documentation
 ├── LICENSE                  # Apache-2.0 license
 ├── .gitignore               # Ignores build outputs and temporary files
-├── CMakeLists.txt           # Zephyr application build configuration
+├── CMakeLists.txt           # Single USB camera fullscreen app build config
 ├── prj.conf                 # DCache, -O2, GLCDC, SDRAM, and deferred logging config
 ├── app.overlay              # GLCDC (1024x600), SDRAM1, DISP_BLEN(P514), DISP_RST(P606), I2C1
-├── build.bat                # Windows helper script for west build
-├── flash.bat                # Windows helper script for J-Link flashing
-└── src/
-    ├── main.c               # Dual-thread pipeline, U15 I/O Expander setup, live FPS stats
-    ├── usb_host_fsp.h / .c  # UVC PROBE/COMMIT (640x480@25fps) & 3-slot MJPEG capture
-    ├── r_usb_host.c         # Patched Renesas RA8P1 USBHS host driver (BSD-3-Clause)
-    ├── lcd_display.h / .c   # SDRAM triple buffer, DHT injection, TJpgDec 1.6x fullscreen renderer
-    └── tjpgd/
-        ├── tjpgd.c          # TJpgDec JPEG decoder (RGB channel order fixed)
-        ├── tjpgd.h          # Standalone header
-        └── tjpgdcnf.h       # RGB565 & fast decode configuration
+├── build.bat / flash.bat    # Windows helper scripts (single USB camera app)
+├── src/                     # Single USB camera fullscreen app sources
+└── dual_camera_mipi_usb/    # Dual-camera split-screen app (Left: MIPI-CSI2 OV5640 | Right: USB C270)
+    ├── README.md            # Dual-camera English docs (with Flash/RAM/SDRAM footprint)
+    ├── README_jp.md         # Dual-camera Japanese docs
+    ├── CMakeLists.txt / prj.conf / app.overlay / build.bat / flash.bat
+    └── src/                 # MIPI/VIN + D/AVE 2D + USBHS UVC + TJpgDec sources
 ```
 
 ---

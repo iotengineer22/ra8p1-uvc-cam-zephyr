@@ -1,0 +1,257 @@
+/*
+ * Copyright (c) 2026
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+#include "usb_decoder.h"
+#include "tjpgd/tjpgd.h"
+
+#include <zephyr/kernel.h>
+#include <string.h>
+#include <errno.h>
+
+#include "bsp_api.h"
+
+/*
+ * External 64 MB SDRAM layout:
+ *   0x68000000 .. 0x68383FFF : GLCDC Triple Framebuffers (3 x 1024x600x2 = 3.52 MB)
+ *   0x68400000 .. 0x68495FFF : USB RGB565 Texture Buffer 0 (640x480x2 = 614,400 B)
+ *   0x68500000 .. 0x68595FFF : USB RGB565 Texture Buffer 1 (640x480x2 = 614,400 B)
+ *   0x68600000 .. 0x686103FF : MJPEG DHT Staging Buffer (66 KB, keeps internal SRAM free!)
+ */
+static uint16_t *const g_usb_rgb_fb[2] = {
+    (uint16_t *)0x68400000UL,
+    (uint16_t *)0x68500000UL,
+};
+static uint8_t *const g_jpeg_stage = (uint8_t *)0x68600000UL;
+#define JPEG_STAGE_MAX_SIZE 66560U
+
+static volatile int8_t g_ready_idx = -1;
+static uint8_t g_write_idx = 0;
+static volatile uint16_t g_ready_w = 0;
+static volatile uint16_t g_ready_h = 0;
+
+/* TJpgDec work pool in fast internal SRAM (16 KB, JD_FASTDECODE == 2) */
+static uint8_t g_jd_work[16384] __attribute__((aligned(4)));
+
+/* Standard ISO/IEC 10918-1 Annex K Huffman Table (DHT) for UVC AVI1 MJPEG frames */
+static const uint8_t g_standard_mjpeg_dht[420] = {
+    0xFF, 0xC4, 0x01, 0xA2,
+    0x00, 0x00, 0x01, 0x05, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
+    0x07, 0x08, 0x09, 0x0A, 0x0B,
+    0x01, 0x00, 0x03, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,
+    0x07, 0x08, 0x09, 0x0A, 0x0B,
+    0x10, 0x00, 0x02, 0x01, 0x03, 0x03, 0x02, 0x04, 0x03, 0x05, 0x05, 0x04,
+    0x04, 0x00, 0x00, 0x01, 0x7D, 0x01, 0x02, 0x03, 0x00, 0x04, 0x11, 0x05,
+    0x12, 0x21, 0x31, 0x41, 0x06, 0x13, 0x51, 0x61, 0x07, 0x22, 0x71, 0x14,
+    0x32, 0x81, 0x91, 0xA1, 0x08, 0x23, 0x42, 0xB1, 0xC1, 0x15, 0x52, 0xD1,
+    0xF0, 0x24, 0x33, 0x62, 0x72, 0x82, 0x09, 0x0A, 0x16, 0x17, 0x18, 0x19,
+    0x1A, 0x25, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x34, 0x35, 0x36, 0x37, 0x38,
+    0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53, 0x54,
+    0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68,
+    0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x83, 0x84,
+    0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97,
+    0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA,
+    0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2, 0xC3, 0xC4,
+    0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7,
+    0xD8, 0xD9, 0xDA, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9,
+    0xEA, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA,
+    0x11, 0x00, 0x02, 0x01, 0x02, 0x04, 0x04, 0x03, 0x04, 0x07, 0x05, 0x04,
+    0x04, 0x00, 0x01, 0x02, 0x77, 0x00, 0x01, 0x02, 0x03, 0x11, 0x04, 0x05,
+    0x21, 0x31, 0x06, 0x12, 0x41, 0x51, 0x07, 0x61, 0x71, 0x13, 0x22, 0x32,
+    0x81, 0x08, 0x14, 0x42, 0x91, 0xA1, 0xB1, 0xC1, 0x09, 0x23, 0x33, 0x52,
+    0xF0, 0x15, 0x62, 0x72, 0xD1, 0x0A, 0x16, 0x24, 0x34, 0xE1, 0x25, 0xF1,
+    0x17, 0x18, 0x19, 0x1A, 0x26, 0x27, 0x28, 0x29, 0x2A, 0x35, 0x36, 0x37,
+    0x38, 0x39, 0x3A, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4A, 0x53,
+    0x54, 0x55, 0x56, 0x57, 0x58, 0x59, 0x5A, 0x63, 0x64, 0x65, 0x66, 0x67,
+    0x68, 0x69, 0x6A, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x7A, 0x82,
+    0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8A, 0x92, 0x93, 0x94, 0x95,
+    0x96, 0x97, 0x98, 0x99, 0x9A, 0xA2, 0xA3, 0xA4, 0xA5, 0xA6, 0xA7, 0xA8,
+    0xA9, 0xAA, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xC2,
+    0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xD2, 0xD3, 0xD4, 0xD5,
+    0xD6, 0xD7, 0xD8, 0xD9, 0xDA, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8,
+    0xE9, 0xEA, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA
+};
+
+typedef struct {
+    const uint8_t *data;
+    uint32_t len;
+    uint32_t pos;
+    uint16_t *fb;
+    uint16_t stride;
+} usb_dec_ctx_t;
+
+static size_t tjpgd_in_func(JDEC *jd, uint8_t *buff, size_t nbyte)
+{
+    usb_dec_ctx_t *ctx = (usb_dec_ctx_t *)jd->device;
+    uint32_t rem = (ctx->pos < ctx->len) ? (ctx->len - ctx->pos) : 0;
+    size_t to_read = (nbyte < rem) ? nbyte : rem;
+
+    if (buff != NULL && to_read > 0)
+    {
+        memcpy(buff, &ctx->data[ctx->pos], to_read);
+    }
+    ctx->pos += (uint32_t)to_read;
+    return to_read;
+}
+
+static int tjpgd_out_func(JDEC *jd, void *bitmap, JRECT *rect)
+{
+    usb_dec_ctx_t *ctx = (usb_dec_ctx_t *)jd->device;
+    const uint16_t *src = (const uint16_t *)bitmap;
+    int w = rect->right - rect->left + 1;
+    int h = rect->bottom - rect->top + 1;
+    size_t row_bytes = (size_t)w * sizeof(uint16_t);
+
+    for (int y = 0; y < h; y++)
+    {
+        uint32_t py = (uint32_t)(rect->top + y);
+        if (py < USB_RGB_MAX_HEIGHT)
+        {
+            memcpy(&ctx->fb[py * ctx->stride + rect->left], &src[y * w], row_bytes);
+        }
+    }
+    return 1;
+}
+
+void usb_decoder_init(void)
+{
+    memset(g_usb_rgb_fb[0], 0, USB_RGB_MAX_WIDTH * USB_RGB_MAX_HEIGHT * sizeof(uint16_t));
+    memset(g_usb_rgb_fb[1], 0, USB_RGB_MAX_WIDTH * USB_RGB_MAX_HEIGHT * sizeof(uint16_t));
+    __DSB();
+    g_ready_idx = -1;
+    g_write_idx = 0;
+    g_ready_w = 0;
+    g_ready_h = 0;
+}
+
+int usb_decoder_decode_mjpeg(const uint8_t *mjpeg_data, uint32_t mjpeg_len, uint32_t *out_dec_ms)
+{
+    if (!mjpeg_data || mjpeg_len < 64)
+    {
+        return -EINVAL;
+    }
+
+    int64_t t0 = k_uptime_get();
+
+    /* Locate DHT (FF C4) and SOS (FF DA) */
+    bool has_dht = false;
+    int sos_pos = -1;
+    uint32_t scan_limit = (mjpeg_len > 2048) ? 2048 : mjpeg_len;
+    for (uint32_t i = 2; i + 1 < scan_limit; i++)
+    {
+        if (mjpeg_data[i] == 0xFF)
+        {
+            if (mjpeg_data[i + 1] == 0xC4)
+            {
+                has_dht = true;
+            }
+            else if (mjpeg_data[i + 1] == 0xDA)
+            {
+                sos_pos = (int)i;
+                break;
+            }
+        }
+    }
+
+    /* Validate RST marker continuity (FF D0..D7) to drop packet-loss frames */
+    if (sos_pos > 0)
+    {
+        uint8_t expected_rst = 0;
+        for (uint32_t i = (uint32_t)sos_pos + 2; i + 1 < mjpeg_len; i++)
+        {
+            if (mjpeg_data[i] == 0xFF)
+            {
+                uint8_t m = mjpeg_data[i + 1];
+                if (m >= 0xD0 && m <= 0xD7)
+                {
+                    if ((m & 0x07U) != expected_rst)
+                    {
+                        return -EILSEQ;
+                    }
+                    expected_rst = (expected_rst + 1U) & 0x07U;
+                    i++;
+                }
+                else if (m == 0xD9)
+                {
+                    break;
+                }
+                else if (m == 0x00)
+                {
+                    i++;
+                }
+            }
+        }
+    }
+
+    const uint8_t *dec_ptr = mjpeg_data;
+    uint32_t dec_len = mjpeg_len;
+
+    if (!has_dht && sos_pos > 0 && (mjpeg_len + sizeof(g_standard_mjpeg_dht)) <= JPEG_STAGE_MAX_SIZE)
+    {
+        memcpy(g_jpeg_stage, mjpeg_data, (size_t)sos_pos);
+        memcpy(g_jpeg_stage + sos_pos, g_standard_mjpeg_dht, sizeof(g_standard_mjpeg_dht));
+        memcpy(g_jpeg_stage + sos_pos + sizeof(g_standard_mjpeg_dht),
+               mjpeg_data + sos_pos,
+               mjpeg_len - (uint32_t)sos_pos);
+        dec_ptr = g_jpeg_stage;
+        dec_len = mjpeg_len + sizeof(g_standard_mjpeg_dht);
+    }
+
+    usb_dec_ctx_t ctx = {
+        .data = dec_ptr,
+        .len = dec_len,
+        .pos = 0,
+        .fb = g_usb_rgb_fb[g_write_idx],
+        .stride = USB_RGB_MAX_WIDTH,
+    };
+
+    JDEC jdec;
+    JRESULT res = jd_prepare(&jdec, tjpgd_in_func, g_jd_work, sizeof(g_jd_work), &ctx);
+    if (res != JDR_OK)
+    {
+        return -(int)res;
+    }
+
+    if (jdec.width == 0 || jdec.height == 0 ||
+        jdec.width > USB_RGB_MAX_WIDTH || jdec.height > USB_RGB_MAX_HEIGHT)
+    {
+        return -EINVAL;
+    }
+    ctx.stride = jdec.width;
+
+    res = jd_decomp(&jdec, tjpgd_out_func, 0);
+    if (res != JDR_OK)
+    {
+        return -(int)res;
+    }
+
+    /* Ensure all Write-Through RGB565 pixels reach physical SDRAM before D/AVE 2D reads them */
+    __DSB();
+
+    g_ready_w = jdec.width;
+    g_ready_h = jdec.height;
+    g_ready_idx = (int8_t)g_write_idx;
+    g_write_idx ^= 1U;
+
+    if (out_dec_ms)
+    {
+        *out_dec_ms = (uint32_t)(k_uptime_get() - t0);
+    }
+    return 0;
+}
+
+bool usb_decoder_get_latest(uint16_t **out_fb, uint16_t *out_w, uint16_t *out_h)
+{
+    int8_t idx = g_ready_idx;
+    if (idx < 0 || g_ready_w == 0 || g_ready_h == 0)
+    {
+        return false;
+    }
+    if (out_fb) *out_fb = g_usb_rgb_fb[idx];
+    if (out_w)  *out_w  = g_ready_w;
+    if (out_h)  *out_h  = g_ready_h;
+    return true;
+}
