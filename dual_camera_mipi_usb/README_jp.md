@@ -7,8 +7,14 @@ Renesas **EK-RA8P1**（Cortex-M85 @ 1 GHz）＋ **Zephyr RTOS** 上で、**2 系
 - **左側（緑枠・`512×384`）**: **MIPI-CSI2** カメラ（OmniVision **OV5640**, `320×240` → D/AVE 2D 1.6× バイリニア拡大）
 - **右側（シアン枠・`512×384`）**: **USB 2.0 High-Speed UVC** カメラ（Logicool **C270**, `640×480 @ 25 fps` MJPEG → TJpgDec RGB565 → D/AVE 2D 0.8× バイリニア縮小）
 
-## Demo Video
+## Demo Videos
 
+### 1. 解説＆実機ライブデモ（はーどうぇあ活動録 #35）
+[![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Walkthrough](https://img.youtube.com/vi/hJ7Y1E1FOMw/maxresdefault.jpg)](https://youtu.be/hJ7Y1E1FOMw)
+
+▶ YouTube で視聴する: https://youtu.be/hJ7Y1E1FOMw
+
+### 2. 実機動作テスト動画
 [![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Live Demo](https://img.youtube.com/vi/mBpvCpDdOd4/maxresdefault.jpg)](https://youtu.be/mBpvCpDdOd4)
 
 ▶ YouTube で視聴する: https://youtu.be/mBpvCpDdOd4

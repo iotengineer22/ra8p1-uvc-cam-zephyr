@@ -8,8 +8,14 @@ Two completely different camera interfaces run concurrently on a single MCU and 
 - **Left Pane (Green Border, `512×384`)**: **MIPI-CSI2** camera (OmniVision **OV5640**, `320×240` → D/AVE 2D 1.6× bilinear upscale)
 - **Right Pane (Cyan Border, `512×384`)**: **USB 2.0 High-Speed UVC** webcam (Logitech / Logicool **C270**, `640×480 @ 25 fps` MJPEG → TJpgDec RGB565 → D/AVE 2D 0.8× bilinear downscale)
 
-## Demo Video
+## Demo Videos
 
+### 1. Full Walkthrough & Live Demo (47 fps D/AVE 2D Split-Screen)
+[![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Walkthrough](https://img.youtube.com/vi/hJ7Y1E1FOMw/maxresdefault.jpg)](https://youtu.be/hJ7Y1E1FOMw)
+
+▶ Watch on YouTube: https://youtu.be/hJ7Y1E1FOMw
+
+### 2. Hardware Test Clip
 [![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Live Demo](https://img.youtube.com/vi/mBpvCpDdOd4/maxresdefault.jpg)](https://youtu.be/mBpvCpDdOd4)
 
 ▶ Watch on YouTube: https://youtu.be/mBpvCpDdOd4

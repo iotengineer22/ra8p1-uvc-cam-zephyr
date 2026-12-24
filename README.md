@@ -8,19 +8,24 @@ An off-the-shelf USB webcam (**Logitech HD Webcam C270**, sold as Logicool C270 
 
 ## Demo Videos
 
-### 1. Dual Camera Live Display: MIPI-CSI2 (OV5640) + USB 2.0 HS UVC (C270)
+### 1. Dual Camera Full Walkthrough & Demo: MIPI-CSI2 + USB 2.0 HS UVC (47 fps D/AVE 2D Split-Screen)
 > See [`dual_camera_mipi_usb/`](dual_camera_mipi_usb/README.md) for the side-by-side split-screen dual-camera project (D/AVE 2D hardware compositor @ 47 fps).
 
+[![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Walkthrough](https://img.youtube.com/vi/hJ7Y1E1FOMw/maxresdefault.jpg)](https://youtu.be/hJ7Y1E1FOMw)
+
+▶ Watch on YouTube: https://youtu.be/hJ7Y1E1FOMw
+
+### 2. Dual Camera Live Display Test: MIPI-CSI2 (OV5640) + USB 2.0 HS UVC (C270)
 [![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Live Demo](https://img.youtube.com/vi/mBpvCpDdOd4/maxresdefault.jpg)](https://youtu.be/mBpvCpDdOd4)
 
 ▶ Watch on YouTube: https://youtu.be/mBpvCpDdOd4
 
-### 2. Single USB Camera Fullscreen Demo (Cold Boot & Real-Time Streaming)
+### 3. Single USB Camera Fullscreen Demo (Cold Boot & Real-Time Streaming)
 [![EK-RA8P1 USB Camera Live Demo 1](https://img.youtube.com/vi/XrhGqI_8atk/maxresdefault.jpg)](https://youtu.be/XrhGqI_8atk)
 
 ▶ Watch on YouTube: https://youtu.be/XrhGqI_8atk
 
-### 3. Single USB Camera Live Streaming Demo
+### 4. Single USB Camera Live Streaming Demo
 [![EK-RA8P1 USB Camera Live Demo 2](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
 
 ▶ Watch on YouTube: https://youtu.be/DSCZtaVOVgM

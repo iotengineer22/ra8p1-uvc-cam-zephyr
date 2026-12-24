@@ -6,19 +6,24 @@ Renesas **EK-RA8P1**（Cortex-M85 @ 1 GHz）＋ **Zephyr RTOS** 上で、市販 
 
 ## Demo Videos
 
-### 1. デュアルカメラ同時表示デモ：MIPI-CSI2 (OV5640) ＋ USB 2.0 HS UVC (C270)
+### 1. デュアルカメラ解説＆実機デモ：MIPI-CSI2＋USBカメラ2系統同時ライブ表示（はーどうぇあ活動録 #35）
 > 左：MIPI-CSI2／右：USB カメラの左右 2 分割同時表示版（D/AVE 2D ハードウェア合成 47 fps）は [`dual_camera_mipi_usb/`](dual_camera_mipi_usb/README_jp.md) をご覧ください。
 
+[![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Walkthrough](https://img.youtube.com/vi/hJ7Y1E1FOMw/maxresdefault.jpg)](https://youtu.be/hJ7Y1E1FOMw)
+
+▶ YouTube で視聴する: https://youtu.be/hJ7Y1E1FOMw
+
+### 2. デュアルカメラ動作テスト動画：MIPI-CSI2 (OV5640) ＋ USB 2.0 HS UVC (C270)
 [![EK-RA8P1 Dual Camera MIPI-CSI2 + USB Live Demo](https://img.youtube.com/vi/mBpvCpDdOd4/maxresdefault.jpg)](https://youtu.be/mBpvCpDdOd4)
 
 ▶ YouTube で視聴する: https://youtu.be/mBpvCpDdOd4
 
-### 2. USB カメラ単体フルスクリーン動作デモ（電源投入からの自動起動＆リアルタイム表示）
+### 3. USB カメラ単体フルスクリーン動作デモ（電源投入からの自動起動＆リアルタイム表示）
 [![EK-RA8P1 USB Camera Live Demo 1](https://img.youtube.com/vi/XrhGqI_8atk/maxresdefault.jpg)](https://youtu.be/XrhGqI_8atk)
 
 ▶ YouTube で視聴する: https://youtu.be/XrhGqI_8atk
 
-### 3. USB カメラ単体ライブストリーミングデモ
+### 4. USB カメラ単体ライブストリーミングデモ
 [![EK-RA8P1 USB Camera Live Demo 2](https://img.youtube.com/vi/DSCZtaVOVgM/maxresdefault.jpg)](https://youtu.be/DSCZtaVOVgM)
 
 ▶ YouTube で視聴する: https://youtu.be/DSCZtaVOVgM
